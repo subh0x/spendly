@@ -16,7 +16,7 @@
     </p>
     <div class="hero-actions">
         <a href="{{ url_for('register') }}" class="hero-btn">Create free account</a>
-        <a href="#" class="hero-btn">See how it works</a>
+        <a href="#" class="hero-btn" id="how-it-works-btn">See how it works</a>
     </div>
 
     <div class="mock-window">
@@ -93,4 +93,47 @@
     </div>
 </section>
 
+<dialog class="video-modal" id="video-modal" aria-label="How Spendly works">
+    <div class="video-modal-content">
+        <button type="button" class="video-modal-close" id="video-modal-close" aria-label="Close video">&times;</button>
+        <div class="video-modal-frame">
+            {# Placeholder video — replace the ID in data-src with the real one #}
+            <iframe id="video-modal-iframe"
+                    data-src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?autoplay=1&rel=0"
+                    title="How Spendly works"
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                    allowfullscreen></iframe>
+        </div>
+    </div>
+</dialog>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var modal = document.getElementById('video-modal');
+    var iframe = document.getElementById('video-modal-iframe');
+
+    document.getElementById('how-it-works-btn').addEventListener('click', function (e) {
+        e.preventDefault();
+        iframe.src = iframe.dataset.src;   // load (and autoplay) only when opened
+        modal.showModal();
+    });
+
+    document.getElementById('video-modal-close').addEventListener('click', function () {
+        modal.close();
+    });
+
+    // Click on the backdrop (outside the content box) closes the modal
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal) modal.close();
+    });
+
+    // Fires for every close path (button, backdrop, Esc): unload video so it stops
+    modal.addEventListener('close', function () {
+        iframe.src = 'about:blank';
+    });
+})();
+</script>
 {% endblock %}
