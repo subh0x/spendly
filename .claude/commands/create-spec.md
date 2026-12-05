@@ -107,6 +107,24 @@ Specific constraints Claude must follow. Always include:
 - Passwords hashed with werkzeug
 - Use CSS variables — never hardcode hex values
 - All templates extend `base.html`
+- Build in vertical slices, in the order given in "Implementation order".
+  Each slice goes all the way through: route, then logic, then template, then
+  a test, then a check in the running app. It must work end to end before
+  the next slice starts. Never build horizontally, for example by writing every
+  route first and then every controller, or by leaving all testing until the end.
+
+## Implementation order (vertical slices)
+An ordered list of slices. Each slice is one route or one behaviour, such
+as the happy path, validation, or an error case. Start with a "Slice 0 — Test
+harness" if `tests/` lacks the fixtures this feature needs. For each slice, list:
+- **Route:** the route or method being added or changed
+- **Logic:** the controller or business logic for that slice only
+- **Template:** template changes needed for that slice only
+- **Test:** pytest cases covering that slice
+- **Checkpoint:** what to check in the running app (browser or `curl`)
+  before moving on. The tests of earlier slices must stay green.
+
+End with a wrap-up slice: doc updates, and every item in the definition of done checked.
 
 ## Definition of done
 A specific testable checklist. Each item must be
@@ -126,6 +144,8 @@ Title:     <feature_title>
 
 Then tell the user:
 "Review the spec at `.claude/specs/<step_number>-<feature_slug>.md`
-then enter Plan Mode with Shift+Tab twice to begin implementation."
+then enter Plan Mode with Shift+Tab twice to begin implementation.
+Implementation follows the vertical slices in order, and each slice's
+checkpoint must pass before the next slice starts."
 
 Do not print the full spec in chat unless explicitly asked.
