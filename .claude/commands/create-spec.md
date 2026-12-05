@@ -35,17 +35,19 @@ From $ARGUMENTS extract:
 If you cannot infer these from $ARGUMENTS, ask the user
 to clarify before proceeding.
 
-## Step 3 — Check branch name is not taken
-Run `git branch` to list existing branches.
-If `branch_name` is already taken, append a number:
-`feature/registration-01`, `feature/registration-02` etc.
-
-## Step 4 — Switch to main and pull latest
+## Step 3 — Switch to main and pull latest
 Run:
 ```
 git checkout main
 git pull origin main
 ```
+
+## Step 4 — Check branch name is not taken and check if the particular branch can be merged with the current main branch
+Run `git branch` to list existing branches.
+Check if the `branch_name` is in sync, then check if there are any diverging changes in the existing branch that are not present in the `main` branch. 
+If there are significant changes that would result in merge conflicts, then proceed with creation of a new branch according to the following rules -
+    If `branch_name` is already taken, append a number:
+    `feature/registration-01`, `feature/registration-02` etc.
 
 ## Step 5 — Create and switch to the feature branch
 Run:
