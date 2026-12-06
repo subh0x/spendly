@@ -1,6 +1,11 @@
+import os
+
 import pytest
 
 import database.db as db
+
+# Tests get their own key, so they never depend on a developer's .env.
+os.environ.setdefault("SECRET_KEY", "test-secret-key")
 
 
 @pytest.fixture
