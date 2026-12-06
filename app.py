@@ -1,6 +1,8 @@
 import os
 import re
 import sqlite3
+from datetime import date
+from functools import wraps
 
 from dotenv import load_dotenv
 from flask import Flask, redirect, render_template, request, session, url_for
@@ -38,6 +40,73 @@ def validate_registration(name, email, password, confirm_password):
     if password != confirm_password:
         return "Passwords do not match."
     return None
+
+
+def login_required(view):
+    """Redirect to /login when nobody is signed in."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_id"):
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+
+@app.template_filter("inr")
+def inr(amount):
+    """1899 -> '₹1,899.00'."""
+    return f"₹{amount:,.2f}"
+
+
+@app.template_filter("date_short")
+def date_short(iso):
+    """'2026-12-22' -> '22 Dec 2026'."""
+    return date.fromisoformat(iso).strftime("%d %b %Y")
+
+
+@app.context_processor
+def inject_current_user():
+    """Make the logged-in user's name available to every template (navbar)."""
+    user_id = session.get("user_id")
+    if not user_id:
+        return {"current_user": None}
+    conn = get_db()
+    try:
+        user = conn.execute("SELECT name FROM users WHERE id = ?", (user_id,)).fetchone()
+    finally:
+        conn.close()
+    return {"current_user": user}
+
+# Step 4: hardcoded profile data (mirrors seed_db). Step 5 replaces it with queries.
+PROFILE_SAMPLE = {
+    "user": {
+        "name": "Demo User",
+        "email": "demo@spendly.com",
+        "initials": "DU",
+        "member_since": "December 2026",
+    },
+    "stats": {"total_spent": 4999.0, "transaction_count": 8, "top_category": "Shopping"},
+    "transactions": [  # newest first
+        {"date": "2026-12-22", "description": "Gift wrapping", "category": "Other", "amount": 200.0},
+        {"date": "2026-12-18", "description": "Dinner with friends", "category": "Food", "amount": 280.0},
+        {"date": "2026-12-15", "description": "New shoes", "category": "Shopping", "amount": 1899.0},
+        {"date": "2026-12-12", "description": "Movie tickets", "category": "Entertainment", "amount": 500.0},
+        {"date": "2026-12-09", "description": "Pharmacy", "category": "Health", "amount": 350.0},
+        {"date": "2026-12-06", "description": "Electricity bill", "category": "Bills", "amount": 1200.0},
+        {"date": "2026-12-04", "description": "Metro card recharge", "category": "Transport", "amount": 120.0},
+        {"date": "2026-12-02", "description": "Groceries", "category": "Food", "amount": 450.0},
+    ],
+    "categories": [  # sorted by total, desc; percent = round(total / 4999 * 100)
+        {"name": "Shopping", "total": 1899.0, "percent": 38},
+        {"name": "Bills", "total": 1200.0, "percent": 24},
+        {"name": "Food", "total": 730.0, "percent": 15},
+        {"name": "Entertainment", "total": 500.0, "percent": 10},
+        {"name": "Health", "total": 350.0, "percent": 7},
+        {"name": "Other", "total": 200.0, "percent": 4},
+        {"name": "Transport", "total": 120.0, "percent": 2},
+    ],
+}
 
 
 # ------------------------------------------------------------------ #
@@ -118,6 +187,12 @@ def logout():
     return redirect(url_for("landing"))
 
 
+@app.route("/profile")
+@login_required
+def profile():
+    return render_template("profile.html", **PROFILE_SAMPLE)
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -131,11 +206,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():
