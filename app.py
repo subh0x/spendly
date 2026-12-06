@@ -9,6 +9,12 @@ from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import get_db, init_db, seed_db
+from database.queries import (
+    get_category_breakdown,
+    get_recent_transactions,
+    get_summary_stats,
+    get_user_by_id,
+)
 
 load_dotenv()  # read .env into os.environ; real environment variables take precedence
 
@@ -77,37 +83,6 @@ def inject_current_user():
     finally:
         conn.close()
     return {"current_user": user}
-
-# Step 4: hardcoded profile data (mirrors seed_db). Step 5 replaces it with queries.
-PROFILE_SAMPLE = {
-    "user": {
-        "name": "Demo User",
-        "email": "demo@spendly.com",
-        "initials": "DU",
-        "member_since": "December 2026",
-    },
-    "stats": {"total_spent": 4999.0, "transaction_count": 8, "top_category": "Shopping"},
-    "transactions": [  # newest first
-        {"date": "2026-12-22", "description": "Gift wrapping", "category": "Other", "amount": 200.0},
-        {"date": "2026-12-18", "description": "Dinner with friends", "category": "Food", "amount": 280.0},
-        {"date": "2026-12-15", "description": "New shoes", "category": "Shopping", "amount": 1899.0},
-        {"date": "2026-12-12", "description": "Movie tickets", "category": "Entertainment", "amount": 500.0},
-        {"date": "2026-12-09", "description": "Pharmacy", "category": "Health", "amount": 350.0},
-        {"date": "2026-12-06", "description": "Electricity bill", "category": "Bills", "amount": 1200.0},
-        {"date": "2026-12-04", "description": "Metro card recharge", "category": "Transport", "amount": 120.0},
-        {"date": "2026-12-02", "description": "Groceries", "category": "Food", "amount": 450.0},
-    ],
-    "categories": [  # sorted by total, desc; percent = round(total / 4999 * 100)
-        {"name": "Shopping", "total": 1899.0, "percent": 38},
-        {"name": "Bills", "total": 1200.0, "percent": 24},
-        {"name": "Food", "total": 730.0, "percent": 15},
-        {"name": "Entertainment", "total": 500.0, "percent": 10},
-        {"name": "Health", "total": 350.0, "percent": 7},
-        {"name": "Other", "total": 200.0, "percent": 4},
-        {"name": "Transport", "total": 120.0, "percent": 2},
-    ],
-}
-
 
 # ------------------------------------------------------------------ #
 # Routes                                                           #
@@ -190,7 +165,18 @@ def logout():
 @app.route("/profile")
 @login_required
 def profile():
-    return render_template("profile.html", **PROFILE_SAMPLE)
+    user_id = session["user_id"]
+    user = get_user_by_id(user_id)
+    if user is None:  # account no longer exists; drop the stale session
+        session.clear()
+        return redirect(url_for("login"))
+    return render_template(
+        "profile.html",
+        user=user,
+        stats=get_summary_stats(user_id),
+        transactions=get_recent_transactions(user_id),
+        categories=get_category_breakdown(user_id),
+    )
 
 
 @app.route("/terms")

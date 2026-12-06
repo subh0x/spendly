@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from pathlib import Path
 
 DEMO = {"email": "demo@spendly.com", "password": "demo123"}
@@ -60,7 +61,7 @@ def test_profile_transaction_table(client):
     login(client)
     text = client.get("/profile").get_data(as_text=True)
     assert text.count('<span class="profile-badge') == 8
-    assert "22 Dec 2026" in text
+    assert date.today().replace(day=22).strftime("%d %b %Y") in text
     assert text.index("Gift wrapping") < text.index("Groceries")
 
 

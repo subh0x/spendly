@@ -39,6 +39,7 @@
         <div class="profile-grid">
             <article class="profile-card">
                 <h2 class="profile-card-title">Transaction history</h2>
+                {% if transactions %}
                 <div class="profile-table-wrap">
                     <table class="profile-table">
                         <thead>
@@ -61,22 +62,29 @@
                         </tbody>
                     </table>
                 </div>
+                {% else %}
+                <p class="profile-empty">No expenses yet.</p>
+                {% endif %}
             </article>
 
             <article class="profile-card">
                 <h2 class="profile-card-title">By category</h2>
+                {% if categories %}
                 <ul class="profile-cats">
                     {% for c in categories %}
                     <li class="profile-cat cat-{{ c.name | lower }}">
                         <div class="profile-cat-row">
                             <span class="profile-cat-name">{{ c.name }}</span>
-                            <span class="profile-num">{{ c.total | inr }}</span>
+                            <span class="profile-num">{{ c.amount | inr }}</span>
                         </div>
-                        <progress class="profile-bar" value="{{ c.percent }}" max="100"
-                                  aria-label="{{ c.name }}: {{ c.percent }}% of spending">{{ c.percent }}%</progress>
+                        <progress class="profile-bar" value="{{ c.pct }}" max="100"
+                                  aria-label="{{ c.name }}: {{ c.pct }}% of spending">{{ c.pct }}%</progress>
                     </li>
                     {% endfor %}
                 </ul>
+                {% else %}
+                <p class="profile-empty">No spending to break down yet.</p>
+                {% endif %}
             </article>
         </div>
 
