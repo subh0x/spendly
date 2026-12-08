@@ -1,7 +1,8 @@
+import calendar
 import os
 import re
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 
 from dotenv import load_dotenv
@@ -56,6 +57,46 @@ def login_required(view):
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapped
+
+
+def parse_date_range(args):
+    """Read ?from=&to= into (start, end, error); start/end are date or None.
+
+    On an error both bounds are None, so the page falls back to all time.
+    """
+    raw_from = args.get("from", "").strip()
+    raw_to = args.get("to", "").strip()
+    try:
+        start = date.fromisoformat(raw_from) if raw_from else None
+        end = date.fromisoformat(raw_to) if raw_to else None
+    except ValueError:
+        return None, None, "Please enter valid dates."
+    if start and end and start > end:
+        return None, None, "Start date must be on or before end date."
+    return start, end, None
+
+
+def date_presets(today, start, end):
+    """Quick-range links for the profile filter, marking the one matching (start, end)."""
+    first = today.replace(day=1)
+    last = today.replace(day=calendar.monthrange(today.year, today.month)[1])
+    options = [
+        ("This month", first, last),
+        ("Last 30 days", today - timedelta(days=29), today),
+        ("All time", None, None),
+    ]
+    return [
+        {
+            "label": label,
+            # url_for drops None values, so "All time" is plain /profile.
+            "url": url_for("profile", **{
+                "from": lo.isoformat() if lo else None,
+                "to": hi.isoformat() if hi else None,
+            }),
+            "active": (lo, hi) == (start, end),
+        }
+        for label, lo, hi in options
+    ]
 
 
 
@@ -170,13 +211,20 @@ def profile():
     if user is None:  # account no longer exists; drop the stale session
         session.clear()
         return redirect(url_for("login"))
+    start, end, error = parse_date_range(request.args)
+    span = {"start_date": start, "end_date": end}
     return render_template(
         "profile.html",
         user=user,
-        stats=get_summary_stats(user_id),
-        transactions=get_recent_transactions(user_id),
-        categories=get_category_breakdown(user_id),
-    )
+        stats=get_summary_stats(user_id, **span),
+        transactions=get_recent_transactions(user_id, **span),
+        categories=get_category_breakdown(user_id, **span),
+        range_from=start.isoformat() if start else "",
+        range_to=end.isoformat() if end else "",
+        filtered=bool(start or end),
+        error=error,
+        presets=date_presets(date.today(), start, end),
+    ), (400 if error else 200)
 
 
 @app.route("/terms")
