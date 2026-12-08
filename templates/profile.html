@@ -9,8 +9,34 @@
 
         <header class="profile-header">
             <h1 class="profile-title">Your profile</h1>
-            <p class="profile-subtitle">An overview of your account and spending</p>
+            <p class="profile-subtitle">
+                {% if range_from and range_to %}Showing {{ range_from | date_short }} – {{ range_to | date_short }}
+                {% elif range_from %}From {{ range_from | date_short }}
+                {% elif range_to %}Up to {{ range_to | date_short }}
+                {% else %}An overview of your account and spending{% endif %}
+            </p>
         </header>
+
+        <section class="profile-card profile-filter" aria-label="Filter by date">
+            <nav class="profile-presets" aria-label="Quick ranges">
+                {% for p in presets %}
+                <a class="profile-preset{% if p.active %} is-active{% endif %}" href="{{ p.url }}"
+                   {% if p.active %}aria-current="true"{% endif %}>{{ p.label }}</a>
+                {% endfor %}
+            </nav>
+            {% if error %}<p class="auth-error profile-filter-error" role="alert">{{ error }}</p>{% endif %}
+            <form class="profile-filter-form" method="get" action="{{ url_for('profile') }}">
+                <div class="profile-filter-field">
+                    <label for="filter-from">From</label>
+                    <input class="form-input" type="date" id="filter-from" name="from" value="{{ range_from }}">
+                </div>
+                <div class="profile-filter-field">
+                    <label for="filter-to">To</label>
+                    <input class="form-input" type="date" id="filter-to" name="to" value="{{ range_to }}">
+                </div>
+                <button class="btn-primary" type="submit">Apply</button>
+            </form>
+        </section>
 
         <article class="profile-card profile-user">
             <div class="profile-avatar" aria-hidden="true">{{ user.initials }}</div>
@@ -63,7 +89,7 @@
                     </table>
                 </div>
                 {% else %}
-                <p class="profile-empty">No expenses yet.</p>
+                <p class="profile-empty">{% if filtered %}No expenses in this period.{% else %}No expenses yet.{% endif %}</p>
                 {% endif %}
             </article>
 
@@ -83,7 +109,7 @@
                     {% endfor %}
                 </ul>
                 {% else %}
-                <p class="profile-empty">No spending to break down yet.</p>
+                <p class="profile-empty">{% if filtered %}No spending in this period.{% else %}No spending to break down yet.{% endif %}</p>
                 {% endif %}
             </article>
         </div>

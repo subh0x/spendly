@@ -1,4 +1,6 @@
 """Step 5: profile page backed by real queries (database/queries.py)."""
+from datetime import date
+
 import pytest
 
 from database.db import get_db
@@ -230,3 +232,40 @@ def test_profile_category_breakdown_empty_route(client, empty_user_id):
     text = profile_html(client, email="asha@example.com", password="secret123")
     assert "profile-bar" not in text
     assert '<p class="profile-empty">No spending to break down yet.</p>' in text
+
+
+# ---- date filter (Step 6) ------------------------------------------------ #
+
+def d(n):
+    return date.today().replace(day=n)
+
+
+def test_summary_stats_in_range(demo_id):
+    s = get_summary_stats(demo_id, start_date=d(1), end_date=d(10))
+    assert s == {"total_spent": 2120.0, "transaction_count": 4, "top_category": "Bills"}
+
+
+def test_recent_transactions_in_range(demo_id):
+    rows = get_recent_transactions(demo_id, start_date=d(1), end_date=d(10))
+    assert [r["date"] for r in rows] == [d(n).isoformat() for n in (9, 6, 4, 2)]
+
+
+def test_category_breakdown_in_range(demo_id):
+    cats = get_category_breakdown(demo_id, start_date=d(1), end_date=d(10))
+    assert {c["name"] for c in cats} == {"Bills", "Food", "Health", "Transport"}
+    assert sum(c["pct"] for c in cats) == 100
+
+
+def test_range_bounds_inclusive(demo_id):
+    rows = get_recent_transactions(demo_id, start_date=d(6), end_date=d(6))
+    assert [(r["category"], r["amount"]) for r in rows] == [("Bills", 1200.0)]
+
+
+def test_no_range_unchanged(demo_id):
+    assert get_summary_stats(demo_id)["total_spent"] == 4999.0
+    assert len(get_category_breakdown(demo_id)) == 7
+
+
+def test_range_isolation(demo_id, empty_user_id):
+    add_expense(empty_user_id, 999, "Food", d(5).isoformat())
+    assert get_summary_stats(demo_id, start_date=d(1), end_date=d(10))["total_spent"] == 2120.0

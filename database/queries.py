@@ -8,6 +8,22 @@ from datetime import datetime
 from database.db import get_db
 
 
+def _date_clause(start_date, end_date):
+    """Return (' AND date >= ? AND date <= ?', [iso, iso]) for the bounds given.
+
+    Bounds are datetime.date or None; isoformat() gives the canonical
+    YYYY-MM-DD form that the text comparison on expenses.date needs.
+    """
+    sql, params = "", []
+    if start_date:
+        sql += " AND date >= ?"
+        params.append(start_date.isoformat())
+    if end_date:
+        sql += " AND date <= ?"
+        params.append(end_date.isoformat())
+    return sql, params
+
+
 def get_user_by_id(user_id):
     """Return {name, email, initials, member_since} or None if no such user."""
     conn = get_db()
@@ -30,19 +46,21 @@ def get_user_by_id(user_id):
 
 # ---- summary stats ------------------------------------------ #
 
-def get_summary_stats(user_id):
-    """Return {total_spent, transaction_count, top_category} for one user."""
+def get_summary_stats(user_id, start_date=None, end_date=None):
+    """Return {total_spent, transaction_count, top_category} for one user,
+    optionally within [start_date, end_date]."""
+    where, params = _date_clause(start_date, end_date)
     conn = get_db()
     try:
         row = conn.execute(
             "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n "
-            "FROM expenses WHERE user_id = ?",
-            (user_id,),
+            "FROM expenses WHERE user_id = ?" + where,
+            (user_id, *params),
         ).fetchone()
         top = conn.execute(
-            "SELECT category FROM expenses WHERE user_id = ? "
-            "GROUP BY category ORDER BY SUM(amount) DESC, category ASC LIMIT 1",
-            (user_id,),
+            "SELECT category FROM expenses WHERE user_id = ?" + where +
+            " GROUP BY category ORDER BY SUM(amount) DESC, category ASC LIMIT 1",
+            (user_id, *params),
         ).fetchone()
     finally:
         conn.close()
@@ -55,14 +73,16 @@ def get_summary_stats(user_id):
 
 # ---- transaction history ------------------------------------ #
 
-def get_recent_transactions(user_id, limit=10):
-    """Return up to `limit` expenses, newest first, as dicts."""
+def get_recent_transactions(user_id, limit=10, start_date=None, end_date=None):
+    """Return up to `limit` expenses, newest first, as dicts,
+    optionally within [start_date, end_date]."""
+    where, params = _date_clause(start_date, end_date)
     conn = get_db()
     try:
         rows = conn.execute(
             "SELECT date, description, category, amount FROM expenses "
-            "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
-            (user_id, limit),
+            "WHERE user_id = ?" + where + " ORDER BY date DESC, id DESC LIMIT ?",
+            (user_id, *params, limit),
         ).fetchall()
     finally:
         conn.close()
@@ -79,15 +99,17 @@ def get_recent_transactions(user_id, limit=10):
 
 # ---- category breakdown ------------------------------------- #
 
-def get_category_breakdown(user_id):
-    """Return [{name, amount, pct}] ordered by amount desc; pct sums to 100."""
+def get_category_breakdown(user_id, start_date=None, end_date=None):
+    """Return [{name, amount, pct}] ordered by amount desc; pct sums to 100.
+    Optionally within [start_date, end_date]."""
+    where, params = _date_clause(start_date, end_date)
     conn = get_db()
     try:
         rows = conn.execute(
             "SELECT category, SUM(amount) AS amount FROM expenses "
-            "WHERE user_id = ? GROUP BY category "
+            "WHERE user_id = ?" + where + " GROUP BY category "
             "ORDER BY amount DESC, category ASC",
-            (user_id,),
+            (user_id, *params),
         ).fetchall()
     finally:
         conn.close()
