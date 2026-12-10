@@ -8,13 +8,16 @@
     <div class="profile-container">
 
         <header class="profile-header">
-            <h1 class="profile-title">Your profile</h1>
-            <p class="profile-subtitle">
-                {% if range_from and range_to %}Showing {{ range_from | date_short }} – {{ range_to | date_short }}
-                {% elif range_from %}From {{ range_from | date_short }}
-                {% elif range_to %}Up to {{ range_to | date_short }}
-                {% else %}An overview of your account and spending{% endif %}
-            </p>
+            <div>
+                <h1 class="profile-title">Your profile</h1>
+                <p class="profile-subtitle">
+                    {% if range_from and range_to %}Showing {{ range_from | date_short }} – {{ range_to | date_short }}
+                    {% elif range_from %}From {{ range_from | date_short }}
+                    {% elif range_to %}Up to {{ range_to | date_short }}
+                    {% else %}An overview of your account and spending{% endif %}
+                </p>
+            </div>
+            <a class="btn-primary" href="{{ url_for('add_expense') }}">Add expense</a>
         </header>
 
         <section class="profile-card profile-filter" aria-label="Filter by date">

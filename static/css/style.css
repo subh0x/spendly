@@ -503,6 +503,10 @@ a { color: inherit; text-decoration: none; }
 
 .form-input::placeholder { color: var(--ink-faint); }
 
+select.form-input { cursor: pointer; }
+
+.form-optional { font-weight: 400; color: var(--ink-faint); }
+
 .btn-submit {
     width: 100%;
     padding: 0.7rem;
@@ -615,6 +619,14 @@ a { color: inherit; text-decoration: none; }
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
+}
+
+.profile-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
 }
 
 .profile-title {

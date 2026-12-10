@@ -1,7 +1,8 @@
-"""Read-only query helpers for the profile page.
+"""Query helpers for expenses and the profile page.
 
 Pure functions: no Flask imports. Each opens its own connection via get_db()
 and closes it before returning. Every expense query is scoped to one user_id.
+Callers pass already-validated values; validation of request input lives in app.py.
 """
 from datetime import datetime
 
@@ -42,6 +43,26 @@ def get_user_by_id(user_id):
         # created_at is SQLite datetime('now'): 'YYYY-MM-DD HH:MM:SS'
         "member_since": datetime.strptime(row["created_at"][:10], "%Y-%m-%d").strftime("%B %Y"),
     }
+
+
+# ---- writes ------------------------------------------------- #
+
+def create_expense(user_id, amount, category, expense_date, description):
+    """Insert one expense for user_id and return its new id.
+
+    expense_date is an ISO 'YYYY-MM-DD' string; description may be None.
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "INSERT INTO expenses (user_id, amount, category, date, description) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (user_id, amount, category, expense_date, description),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
 
 
 # ---- summary stats ------------------------------------------ #
