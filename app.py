@@ -1,4 +1,5 @@
 import calendar
+import math
 import os
 import re
 import sqlite3
@@ -9,8 +10,9 @@ from dotenv import load_dotenv
 from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from database.db import get_db, init_db, seed_db
+from database.db import CATEGORIES, get_db, init_db, seed_db
 from database.queries import (
+    create_expense,
     get_category_breakdown,
     get_recent_transactions,
     get_summary_stats,
@@ -23,6 +25,8 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY")
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is not set. Copy .env.example to .env and set it.")
+# No CSRF tokens yet, so never send the session cookie on cross-site POSTs.
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 with app.app_context():
     init_db()
@@ -47,6 +51,58 @@ def validate_registration(name, email, password, confirm_password):
     if password != confirm_password:
         return "Passwords do not match."
     return None
+
+
+MAX_EXPENSE_AMOUNT = 10_000_000
+MAX_DESCRIPTION_LENGTH = 200
+
+EXPENSE_REQUIRED_ERROR = "Amount, category and date are required."
+# Python's format spec has no Indian digit grouping, so the limit is spelled out
+# here, next to MAX_EXPENSE_AMOUNT; change both together.
+EXPENSE_AMOUNT_ERROR = "Please enter an amount between ₹0.01 and ₹1,00,00,000."
+EXPENSE_CATEGORY_ERROR = "Please choose a valid category."
+EXPENSE_DATE_ERROR = "Please enter a valid date."
+EXPENSE_DESCRIPTION_ERROR = (
+    f"Description must be {MAX_DESCRIPTION_LENGTH} characters or fewer."
+)
+
+
+def validate_expense(form):
+    """Return (values, error) for the add-expense form.
+
+    values holds the cleaned fields ready for create_expense(); it is None
+    when error is set. Checks run in a fixed order and stop at the first failure.
+    """
+    raw_amount = form.get("amount", "").strip()
+    category = form.get("category", "").strip()
+    raw_date = form.get("date", "").strip()
+    description = " ".join(form.get("description", "").split())
+
+    if not (raw_amount and category and raw_date):
+        return None, EXPENSE_REQUIRED_ERROR
+    try:
+        # Round before the range check, so sub-paise input like 0.001 can't be saved as 0.00.
+        amount = round(float(raw_amount), 2)
+    except ValueError:
+        return None, EXPENSE_AMOUNT_ERROR
+    # float() accepts "nan" and "inf"; nan compares false with everything, so check isfinite().
+    if not (math.isfinite(amount) and 0 < amount <= MAX_EXPENSE_AMOUNT):
+        return None, EXPENSE_AMOUNT_ERROR
+    if category not in CATEGORIES:
+        return None, EXPENSE_CATEGORY_ERROR
+    try:
+        # isoformat() stores canonical YYYY-MM-DD, which the profile date filter compares on.
+        expense_date = date.fromisoformat(raw_date).isoformat()
+    except ValueError:
+        return None, EXPENSE_DATE_ERROR
+    if len(description) > MAX_DESCRIPTION_LENGTH:
+        return None, EXPENSE_DESCRIPTION_ERROR
+    return {
+        "amount": amount,
+        "category": category,
+        "expense_date": expense_date,
+        "description": description or None,
+    }, None
 
 
 def login_required(view):
@@ -227,6 +283,32 @@ def profile():
     ), (400 if error else 200)
 
 
+def render_expense_form(form, error=None):
+    """Render the add-expense form; status 400 when it carries a validation error."""
+    return render_template(
+        "add_expense.html",
+        categories=CATEGORIES,
+        max_description_length=MAX_DESCRIPTION_LENGTH,
+        form=form,
+        error=error,
+    ), (400 if error else 200)
+
+
+@app.route("/expenses/add", methods=["GET", "POST"])
+@login_required
+def add_expense():
+    if request.method == "GET":
+        return render_expense_form({"date": date.today().isoformat()})
+
+    values, error = validate_expense(request.form)
+    if error:
+        # Re-show what the user typed so they only fix the bad field.
+        return render_expense_form(request.form, error)
+    # The owner always comes from the session, never from the form.
+    create_expense(session["user_id"], **values)
+    return redirect(url_for("profile"))
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -240,11 +322,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
-def add_expense():
-    return "Add expense — coming in Step 7"
-
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):
