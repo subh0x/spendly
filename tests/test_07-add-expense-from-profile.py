@@ -18,7 +18,7 @@ MSG_CATEGORY = "Please choose a valid category."
 MSG_DATE = "Please enter a valid date."
 MSG_DESC = "Description must be 200 characters or fewer."
 
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "add_expense.html"
+TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "templates" / "expense_form.html"
 
 
 # --------------------------------------------------------------------------

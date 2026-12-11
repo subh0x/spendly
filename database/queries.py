@@ -45,6 +45,21 @@ def get_user_by_id(user_id):
     }
 
 
+def get_expense(user_id, expense_id):
+    """Return {id, amount, category, date, description} for one of user_id's
+    expenses, or None if it doesn't exist or belongs to someone else."""
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses "
+            "WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row else None
+
+
 # ---- writes ------------------------------------------------- #
 
 def create_expense(user_id, amount, category, expense_date, description):
@@ -61,6 +76,24 @@ def create_expense(user_id, amount, category, expense_date, description):
         )
         conn.commit()
         return cursor.lastrowid
+    finally:
+        conn.close()
+
+
+def update_expense(user_id, expense_id, amount, category, expense_date, description):
+    """Overwrite one of user_id's expenses; return True if a row was updated.
+
+    The user_id filter makes it a no-op (False) for someone else's expense.
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? "
+            "WHERE id = ? AND user_id = ?",
+            (amount, category, expense_date, description, expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
     finally:
         conn.close()
 
@@ -101,7 +134,7 @@ def get_recent_transactions(user_id, limit=10, start_date=None, end_date=None):
     conn = get_db()
     try:
         rows = conn.execute(
-            "SELECT date, description, category, amount FROM expenses "
+            "SELECT id, date, description, category, amount FROM expenses "
             "WHERE user_id = ?" + where + " ORDER BY date DESC, id DESC LIMIT ?",
             (user_id, *params, limit),
         ).fetchall()
@@ -109,6 +142,7 @@ def get_recent_transactions(user_id, limit=10, start_date=None, end_date=None):
         conn.close()
     return [
         {
+            "id": row["id"],
             "date": row["date"],
             "description": row["description"],
             "category": row["category"],

@@ -136,7 +136,7 @@ def test_profile_route_stats_empty_user(client, empty_user_id):
 def test_recent_transactions_newest_first(demo_id):
     txns = get_recent_transactions(demo_id)
     assert len(txns) == 8
-    assert set(txns[0]) == {"date", "description", "category", "amount"}
+    assert set(txns[0]) == {"id", "date", "description", "category", "amount"}
     dates = [t["date"] for t in txns]
     assert dates == sorted(dates, reverse=True)
     assert txns[0]["description"] == "Gift wrapping"

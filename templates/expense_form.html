@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Add expense — Spendly{% endblock %}
+{% block title %}{{ heading }} — Spendly{% endblock %}
 
 {% block content %}
 
@@ -8,8 +8,8 @@
     <div class="auth-container">
 
         <div class="auth-header">
-            <h1 class="auth-title">Add an expense</h1>
-            <p class="auth-subtitle">Record what you spent and where it went</p>
+            <h1 class="auth-title">{{ heading }}</h1>
+            <p class="auth-subtitle">{{ subtitle }}</p>
         </div>
 
         <div class="auth-card">
@@ -17,7 +17,7 @@
             <div class="auth-error" role="alert">{{ error }}</div>
             {% endif %}
 
-            <form method="POST" action="{{ url_for('add_expense') }}">
+            <form method="POST" action="{{ action }}">
                 <div class="form-group">
                     <label for="amount">Amount (₹)</label>
                     <input type="number" id="amount" name="amount" class="form-input"
@@ -44,7 +44,7 @@
                            maxlength="{{ max_description_length }}" placeholder="e.g. Lunch with team"
                            value="{{ form.description or '' }}">
                 </div>
-                <button type="submit" class="btn-submit">Save expense</button>
+                <button type="submit" class="btn-submit">{{ submit_label }}</button>
             </form>
         </div>
 
