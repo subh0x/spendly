@@ -18,6 +18,7 @@ from database.queries import (
     get_recent_transactions,
     get_summary_stats,
     get_user_by_id,
+    remove_expense,
     update_expense,
 )
 
@@ -362,6 +363,22 @@ def edit_expense(id):
     return redirect(url_for("profile"))
 
 
+@app.route("/expenses/<int:id>/delete", methods=["GET", "POST"])
+@login_required
+def delete_expense(id):
+    # Ownership check first: missing and other users' expenses look the same (404).
+    expense = get_expense(session["user_id"], id)
+    if expense is None:
+        abort(404)
+    if request.method == "GET":
+        # GET only asks for confirmation; deleting needs the form's POST.
+        return render_template("delete_expense.html", expense=expense)
+    # The expense id comes from the URL and the owner from the session, never the form.
+    if not remove_expense(session["user_id"], id):
+        abort(404)  # deleted between the ownership check and the delete
+    return redirect(url_for("profile"))
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -370,15 +387,6 @@ def terms():
 @app.route("/privacy")
 def privacy():
     return render_template("privacy.html")
-
-
-# ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
-# ------------------------------------------------------------------ #
-
-@app.route("/expenses/<int:id>/delete")
-def delete_expense(id):
-    return "Delete expense — coming in Step 9"
 
 
 if __name__ == "__main__":
