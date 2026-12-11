@@ -547,6 +547,9 @@ select.form-input { cursor: pointer; }
 .btn-danger { background: var(--danger); color: var(--paper-card); }
 .btn-danger:hover { background: var(--ink); }
 .btn-danger:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+/* Disabled by main.js while a form is submitting. */
+.btn-submit:disabled,
+.btn-danger:disabled { opacity: 0.6; cursor: wait; }
 
 /* Expense summary on the delete confirmation page. */
 .delete-summary { margin: 0 0 1rem; }
