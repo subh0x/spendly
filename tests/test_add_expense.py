@@ -45,8 +45,8 @@ def test_profile_links_to_add_expense(client):
     assert 'href="/expenses/add"' in client.get("/profile").get_data(as_text=True)
 
 
-def test_add_expense_template_has_no_inline_styles_or_hex():
-    text = (TEMPLATES / "add_expense.html").read_text()
+def test_expense_form_template_has_no_inline_styles_or_hex():
+    text = (TEMPLATES / "expense_form.html").read_text()
     assert 'style="' not in text
     assert re.search(r"#[0-9a-fA-F]{3,8}\b", text) is None
 

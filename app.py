@@ -7,16 +7,18 @@ from datetime import date, timedelta
 from functools import wraps
 
 from dotenv import load_dotenv
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, abort, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import CATEGORIES, get_db, init_db, seed_db
 from database.queries import (
     create_expense,
     get_category_breakdown,
+    get_expense,
     get_recent_transactions,
     get_summary_stats,
     get_user_by_id,
+    update_expense,
 )
 
 load_dotenv()  # read .env into os.environ; real environment variables take precedence
@@ -68,10 +70,11 @@ EXPENSE_DESCRIPTION_ERROR = (
 
 
 def validate_expense(form):
-    """Return (values, error) for the add-expense form.
+    """Return (values, error) for the add/edit expense form.
 
-    values holds the cleaned fields ready for create_expense(); it is None
-    when error is set. Checks run in a fixed order and stop at the first failure.
+    values holds the cleaned fields ready for create_expense() or
+    update_expense(); it is None when error is set. Checks run in a fixed
+    order and stop at the first failure.
     """
     raw_amount = form.get("amount", "").strip()
     category = form.get("category", "").strip()
@@ -283,29 +286,79 @@ def profile():
     ), (400 if error else 200)
 
 
-def render_expense_form(form, error=None):
-    """Render the add-expense form; status 400 when it carries a validation error."""
+# Per-mode copy for expense_form.html; keys match render_expense_form()'s keywords.
+ADD_FORM = {
+    "heading": "Add an expense",
+    "subtitle": "Record what you spent and where it went",
+    "submit_label": "Save expense",
+}
+EDIT_FORM = {
+    "heading": "Edit expense",
+    "subtitle": "Fix the details of this expense",
+    "submit_label": "Save changes",
+}
+
+
+def render_expense_form(form, *, heading, subtitle, action, submit_label, error=None):
+    """Render the shared add/edit expense form; status 400 when it carries an error."""
     return render_template(
-        "add_expense.html",
+        "expense_form.html",
         categories=CATEGORIES,
         max_description_length=MAX_DESCRIPTION_LENGTH,
         form=form,
         error=error,
+        heading=heading,
+        subtitle=subtitle,
+        action=action,
+        submit_label=submit_label,
     ), (400 if error else 200)
 
 
 @app.route("/expenses/add", methods=["GET", "POST"])
 @login_required
 def add_expense():
+    action = url_for("add_expense")
     if request.method == "GET":
-        return render_expense_form({"date": date.today().isoformat()})
+        return render_expense_form(
+            {"date": date.today().isoformat()}, action=action, **ADD_FORM
+        )
 
     values, error = validate_expense(request.form)
     if error:
         # Re-show what the user typed so they only fix the bad field.
-        return render_expense_form(request.form, error)
+        return render_expense_form(
+            request.form, action=action, error=error, **ADD_FORM
+        )
     # The owner always comes from the session, never from the form.
     create_expense(session["user_id"], **values)
+    return redirect(url_for("profile"))
+
+
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
+@login_required
+def edit_expense(id):
+    # Ownership check first: missing and other users' expenses look the same (404).
+    expense = get_expense(session["user_id"], id)
+    if expense is None:
+        abort(404)
+    action = url_for("edit_expense", id=id)
+    if request.method == "GET":
+        form = {
+            "amount": f"{expense['amount']:.2f}",
+            "category": expense["category"],
+            "date": expense["date"],
+            "description": expense["description"] or "",
+        }
+        return render_expense_form(form, action=action, **EDIT_FORM)
+
+    values, error = validate_expense(request.form)
+    if error:
+        return render_expense_form(
+            request.form, action=action, error=error, **EDIT_FORM
+        )
+    # The expense id comes from the URL and the owner from the session, never the form.
+    if not update_expense(session["user_id"], id, **values):
+        abort(404)  # deleted between the ownership check and the update
     return redirect(url_for("profile"))
 
 
@@ -322,11 +375,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/<int:id>/edit")
-def edit_expense(id):
-    return "Edit expense — coming in Step 8"
-
 
 @app.route("/expenses/<int:id>/delete")
 def delete_expense(id):
