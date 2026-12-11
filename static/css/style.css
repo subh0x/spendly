@@ -82,7 +82,10 @@ a { color: inherit; text-decoration: none; }
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 1rem;
 }
+
+.nav-brand, .nav-cta { flex-shrink: 0; white-space: nowrap; }
 
 .nav-brand {
     display: flex;
@@ -105,11 +108,25 @@ a { color: inherit; text-decoration: none; }
     display: flex;
     align-items: center;
     gap: 1.5rem;
+    min-width: 0; /* lets .nav-user shrink to an ellipsis on narrow screens */
     font-size: 0.9rem;
     font-weight: 500;
 }
 
+/* padding-block keeps plain text links at a comfortable tap height (≥ 24px). */
 .nav-links a { color: var(--ink-muted); transition: color 0.2s; }
+.nav-links a:not(.nav-cta) { padding-block: 0.375rem; }
+
+/* Long names get an ellipsis instead of pushing "Sign out" off screen. */
+.nav-user {
+    display: inline-block;
+    min-width: 0;
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
 .nav-links a:hover { color: var(--ink); }
 
 .nav-cta {
@@ -507,7 +524,9 @@ select.form-input { cursor: pointer; }
 
 .form-optional { font-weight: 400; color: var(--ink-faint); }
 
-.btn-submit {
+/* Full-width form buttons share one shape; .btn-danger only changes the colours. */
+.btn-submit,
+.btn-danger {
     width: 100%;
     padding: 0.7rem;
     background: var(--ink);
@@ -523,6 +542,27 @@ select.form-input { cursor: pointer; }
 }
 
 .btn-submit:hover { background: var(--accent); }
+
+/* Destructive submit (delete confirmation). */
+.btn-danger { background: var(--danger); color: var(--paper-card); }
+.btn-danger:hover { background: var(--ink); }
+.btn-danger:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+
+/* Expense summary on the delete confirmation page. */
+.delete-summary { margin: 0 0 1rem; }
+
+.delete-summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.delete-summary-row:last-child { border-bottom: none; }
+.delete-summary dt { color: var(--ink-muted); font-size: 0.875rem; }
+.delete-summary dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 
 .auth-switch {
     text-align: center;
@@ -695,16 +735,21 @@ select.form-input { cursor: pointer; }
     font-size: 1.5rem;
     font-weight: 400;
     line-height: 1.2;
+    overflow-wrap: anywhere;
 }
+
+/* Lets the name/email column shrink beside the avatar instead of overflowing. */
+.profile-user-info { min-width: 0; }
 
 .profile-user-email { color: var(--ink-soft); font-size: 0.95rem; overflow-wrap: anywhere; }
 .profile-user-meta  { color: var(--ink-muted); font-size: 0.85rem; margin-top: 0.25rem; }
 
 .profile-empty { color: var(--ink-muted); font-size: 0.9rem; padding: 1rem 0; }
 
+/* Three across when there's room, fewer on narrow screens (incl. landscape phones). */
 .profile-stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     gap: 1.5rem;
 }
 
@@ -723,6 +768,7 @@ select.form-input { cursor: pointer; }
     font-size: 1.75rem;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .profile-grid {
@@ -732,7 +778,9 @@ select.form-input { cursor: pointer; }
     align-items: start;
 }
 
-.profile-table-wrap { overflow-x: auto; }
+/* position: relative contains the absolutely positioned .visually-hidden header,
+   which would otherwise escape the scroll box and widen the page. */
+.profile-table-wrap { overflow-x: auto; position: relative; }
 
 .profile-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 
@@ -753,21 +801,93 @@ select.form-input { cursor: pointer; }
     white-space: nowrap;
 }
 
+/* Descriptions are user text (up to 200 chars, maybe one long word): let them wrap. */
+.profile-table td.profile-desc { white-space: normal; overflow-wrap: anywhere; min-width: 8rem; }
+
 .profile-table tbody tr:last-child td { border-bottom: none; }
 .profile-table tbody tr:hover { background: var(--paper); }
 
+/* Narrow transaction cards (phones, landscape phones, and the 2-column grid on
+   small laptops) can't fit five columns. Keyed to the card's own width, not the
+   viewport, each row becomes a stacked mini-card:
+     description ........ amount
+     date · badge   [Edit] [Delete]                                          */
+.profile-tx-card { container-type: inline-size; }
+
+@container (max-width: 640px) {
+    .profile-table thead {
+        position: absolute; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
+    }
+    .profile-table, .profile-table tbody { display: block; }
+    .profile-table tr {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "desc desc amount"
+            "date cat  actions";
+        align-items: center;
+        column-gap: 0.75rem;
+        row-gap: 0.25rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--border-soft);
+    }
+    .profile-table tbody tr:last-child { border-bottom: none; }
+    .profile-table tbody tr:hover { background: none; }
+    .profile-table td { display: block; padding: 0; border: 0; }
+    .profile-table td.profile-desc {
+        grid-area: desc; min-width: 0;
+        font-weight: 500; color: var(--ink);
+    }
+    .profile-table td.profile-num { grid-area: amount; align-self: start; font-weight: 600; }
+    .profile-table td.profile-date { grid-area: date; font-size: 0.8rem; }
+    .profile-table td.profile-cat-cell { grid-area: cat; min-width: 0; }
+    .profile-table td.profile-actions {
+        grid-area: actions;
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.25rem;
+    }
+    .profile-actions a + a { margin-left: 0; }
+    /* 44px tap targets (Apple HIG / Material) with clear space between Edit and Delete. */
+    .profile-edit, .profile-delete {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 0.625rem;
+    }
+}
+
+/* Portrait-phone cards: date + longest badge + two 44px actions don't fit on one
+   line, so the actions get their own. */
+@container (max-width: 400px) {
+    .profile-table tr {
+        grid-template-areas:
+            "desc    desc    amount"
+            "date    cat     cat"
+            "actions actions actions";
+    }
+}
+
 .profile-num  { text-align: right !important; font-variant-numeric: tabular-nums; }
 .profile-date { color: var(--ink-muted); }
-.profile-actions { text-align: right !important; }
+.profile-actions { text-align: right !important; white-space: nowrap; }
+.profile-actions a + a { margin-left: 0.5rem; }
 
-.profile-edit {
+.profile-edit,
+.profile-delete {
     color: var(--accent);
     font-weight: 500;
     text-decoration: none;
     border-radius: var(--radius-sm);
 }
-.profile-edit:hover { text-decoration: underline; }
+.profile-edit:hover,
+.profile-delete:hover { text-decoration: underline; }
 .profile-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profile-delete { color: var(--danger); }
+.profile-delete:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
 
 /* Hidden visually, still read by screen readers. */
 .visually-hidden {
@@ -820,7 +940,35 @@ select.form-input { cursor: pointer; }
     margin-bottom: 0.4rem;
 }
 
+.profile-cat-row { gap: 1rem; align-items: baseline; }
+
+/* Same colour dot as the table badges, so bars and badges read as one key. */
 .profile-cat-name { color: var(--ink-soft); font-weight: 500; }
+.profile-cat-name::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background: var(--cat, var(--accent));
+}
+
+.profile-cat-pct {
+    margin-left: 0.4rem;
+    color: var(--ink-muted);
+    font-size: 0.8rem;
+}
+
+/* Side by side when the card is wide (stacked layout, tablets) so bars don't stretch. */
+.profile-cats-card { container-type: inline-size; }
+@container (min-width: 40rem) {
+    .profile-cats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 2.5rem;
+    }
+}
 
 .profile-bar {
     -webkit-appearance: none;
@@ -831,9 +979,14 @@ select.form-input { cursor: pointer; }
     border: none;
     border-radius: 999px;
     overflow: hidden;
-    background: var(--paper-warm);
+    /* Track starts with a 6px stub in the category colour: every listed category has
+       real spending, so a tiny share never looks like zero next to a big outlier.
+       The value and the % text stay exact. */
+    background: linear-gradient(to right, var(--cat, var(--accent)) 6px, var(--border) 6px);
 }
-.profile-bar::-webkit-progress-bar   { background: var(--paper-warm); }
+.profile-bar::-webkit-progress-bar {
+    background: linear-gradient(to right, var(--cat, var(--accent)) 6px, var(--border) 6px);
+}
 .profile-bar::-webkit-progress-value { background: var(--cat, var(--accent)); border-radius: 999px; }
 .profile-bar::-moz-progress-bar      { background: var(--cat, var(--accent)); border-radius: 999px; }
 
@@ -843,11 +996,18 @@ select.form-input { cursor: pointer; }
 
 @media (max-width: 900px) {
     .features-inner { grid-template-columns: 1fr; }
-    .profile-grid { grid-template-columns: 1fr; }
+    /* minmax(0, …): a plain 1fr can't shrink below the table's width. */
+    .profile-grid { grid-template-columns: minmax(0, 1fr); }
+    /* Stacked: show the at-a-glance summary before the long list (it has no focusable
+       content, so tab order is unaffected). */
+    .profile-cats-card { order: -1; }
 }
 
 @media (max-width: 600px) {
-    .nav-links a:not(.nav-cta) { display: none; }
+    .navbar { padding: 0 1rem; }
+    .nav-links { gap: 0.75rem; }
+    .nav-cta { padding: 0.45rem 0.8rem; }
+    .nav-user { max-width: 7rem; }
     .hero { padding: 3rem 1rem 2rem; }
     .hero-badge { font-size: 0.85rem; padding: 0.4rem 1rem; margin-bottom: 1.75rem; }
     .hero-actions { flex-direction: column; align-self: stretch; gap: 0.75rem; }
@@ -856,7 +1016,7 @@ select.form-input { cursor: pointer; }
     .mock-bars { padding: 1.25rem 1rem; }
     .mock-bar-row { grid-template-columns: 56px 1fr; gap: 1rem; }
     .profile-section { padding: 2rem 1rem 3rem; }
-    .profile-stats { grid-template-columns: 1fr; gap: 1rem; }
+    .profile-stats { gap: 1rem; }
     .profile-user { flex-direction: column; align-items: flex-start; }
     .profile-filter-form { flex-direction: column; align-items: stretch; }
     .profile-filter-field .form-input { width: 100%; }

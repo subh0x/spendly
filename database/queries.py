@@ -98,6 +98,23 @@ def update_expense(user_id, expense_id, amount, category, expense_date, descript
         conn.close()
 
 
+def remove_expense(user_id, expense_id):
+    """Delete one of user_id's expenses; return True if a row was deleted.
+
+    The user_id filter makes it a no-op (False) for someone else's expense.
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
 # ---- summary stats ------------------------------------------ #
 
 def get_summary_stats(user_id, start_date=None, end_date=None):
